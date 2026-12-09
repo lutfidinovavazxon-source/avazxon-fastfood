@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>Marble Music Machine — Full Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#070b14;--panel:rgba(13,21,36,.94);--line:#26364e;--muted:#9aabc3;--cyan:#75d9ff;--text:#edf5ff}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,system-ui,Arial,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;left:12px;right:12px;top:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.brand,.readout{background:#091222d9;border:1px solid var(--line);border-radius:13px;padding:9px 12px;backdrop-filter:blur(14px);box-shadow:0 8px 30px #0005}
+.brand b{display:block;font-size:12px;letter-spacing:.12em}.brand small,.readout{font-size:10px;color:var(--muted)}.readout{text-align:right;line-height:1.6}
+.panel{position:fixed;left:12px;top:78px;bottom:12px;width:310px;max-height:calc(100dvh - 90px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:13px;backdrop-filter:blur(16px);box-shadow:0 15px 45px #0008}
+h1{font-size:15px;margin:0 0 4px}.desc{font-size:10px;color:var(--muted);line-height:1.5;margin:0 0 12px}
+.section{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.section h2{font-size:10px;letter-spacing:.12em;color:#a9c5df;text-transform:uppercase;margin:0 0 8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button,select,input[type=file]::file-selector-button{font:inherit;color:var(--text);background:#17263c;border:1px solid #344966;border-radius:9px;padding:9px 10px;min-height:34px}
+button{font-size:11px;font-weight:650;cursor:pointer}button.primary{background:linear-gradient(135deg,#126a91,#284f9b);border-color:#4e9bc9}button.active{border-color:var(--cyan);box-shadow:inset 0 0 0 1px #75d9ff55}
+button:disabled{opacity:.45;cursor:not-allowed}select{width:100%;font-size:11px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#b8c8dd;font-size:10px;margin:8px 0 4px}label output{color:#fff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#72d7ff}
+input[type=file]{width:100%;font-size:10px;color:var(--muted)}
+.notegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.note{padding:7px 2px;font-size:10px;min-height:29px}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.stat{background:#101b2d;border:1px solid var(--line);border-radius:9px;padding:7px}.stat b{font-size:15px;display:block}.stat span{font-size:9px;color:var(--muted)}
+.help{font-size:9px;color:#8498b5;line-height:1.5;margin:9px 0 0}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#10213a;border:1px solid #375574;border-radius:30px;padding:8px 13px;font-size:10px;color:#d9edff;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#error{display:none;position:fixed;bottom:55px;left:12px;right:12px;background:#421a24;border:1px solid #a64b5d;border-radius:10px;padding:10px;font-size:11px;z-index:8}
+#drop{display:none;position:fixed;inset:10px;border:2px dashed #73d9ff;border-radius:20px;background:#0c1b2dcc;z-index:9;align-items:center;justify-content:center;font-size:20px}
+@media(max-width:650px){
+ .panel{left:8px;right:8px;bottom:8px;top:auto;width:auto;max-height:47dvh;padding:10px}
+ .top{left:8px;right:8px;top:7px}.brand,.readout{padding:7px 9px}
+ .brand b{font-size:10px}.brand small,.readout{font-size:9px}
+}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="top">
+ <div class="brand"><b>MARBLE MUSIC MACHINE</b><small>PHYSICS • SOUND • 3D STUDIO</small></div>
+ <div class="readout" id="systemStatus">Dvigatel yuklanmoqda…</div>
+</div>
+<aside class="panel">
+ <h1>Marble Music Studio</h1>
+ <p class="desc">Sharlar mexanik yo‘laklarda harakatlanadi. To‘qnashuvlar real fizikadan olinadi; zarbalar nota va material tovushlarini hosil qiladi.</p>
+ <div class="grid2">
+  <button class="primary" id="audioBtn">♫ Ovozni yoqish</button>
+  <button id="playBtn">Ⅱ Pauza</button>
+  <button id="oneBtn">Bitta shar</button>
+  <button id="manyBtn" class="active">Ko‘p shar</button>
+  <button id="addBtn">＋ Shar qo‘shish</button>
+  <button id="resetBtn">↻ Qayta boshlash</button>
+ </div>
+ <div class="section">
+  <h2>Fizika boshqaruvi</h2>
+  <label>Gravitatsiya <output id="gravityOut">9.8</output></label><input id="gravity" type="range" min="1" max="22" step=".1" value="9.8">
+  <label>Elastiklik <output id="bounceOut">0.72</output></label><input id="bounce" type="range" min=".05" max=".98" step=".01" value=".72">
+  <label>Ishqalanish <output id="frictionOut">0.35</output></label><input id="friction" type="range" min=".02" max=".95" step=".01" value=".35">
+  <label>Shar massasi <output id="massOut">1.0</output></label><input id="mass" type="range" min=".3" max="3" step=".1" value="1">
+ </div>
+ <div class="section">
+  <h2>Tovush laboratoriyasi</h2>
+  <label>Ovoz balandligi <output id="volumeOut">70%</output></label><input id="volume" type="range" min="0" max="100" value="70">
+  <label>Ovoz aralashmasi</label>
+  <select id="soundMode"><option value="both">Material + musiqiy nota</option><option value="notes">Faqat musiqiy notalar</option><option value="material">Faqat material tovushi</option></select>
+  <label>Nota gammasi</label>
+  <select id="scale"><option value="C">C major</option><option value="Am">A minor</option><option value="pent">Pentatonik</option><option value="chromatic">Xromatik</option></select>
+  <label>Instrument</label>
+  <select id="instrument"><option value="marimba">Marimba</option><option value="piano">Piano</option><option value="bell">Bell</option><option value="synth">Soft synth</option></select>
+  <div class="notegrid" id="notePads"></div>
+  <p class="help">Rangli plastinani bosing — uning notasini eshitasiz. Shar urilganda nota avtomatik chalinadi.</p>
+ </div>
+ <div class="section">
+  <h2>Musiqa va MIDI</h2>
+  <select id="preset"><option value="free">Erkin fizik improvizatsiya</option><option value="scale">C major mashqi</option><option value="arpeggio">Arpeggio mashqi</option><option value="minor">A minor kayfiyati</option></select>
+  <div class="grid2" style="margin-top:7px"><button id="applyPreset">Presetni qo‘llash</button><button id="midiInfo">MIDI haqida</button></div>
+  <label>MIDI fayl yuklash (.mid)</label><input id="midiFile" type="file" accept=".mid,.midi,audio/midi">
+  <div class="help" id="midiStatus">MIDI hali yuklanmagan. MIDI notalari mexanizmdagi plastinalarga xaritalanadi; fizik to‘qnashuvlar ijroni yuzaga keltiradi.</div>
+ </div>
+ <div class="section">
+  <h2>Sahna</h2>
+  <div class="grid2"><button id="cameraBtn">Kamerani tiklash</button><button id="qualityBtn">Sifat: Auto</button></div>
+  <div class="statgrid" style="margin-top:8px">
+   <div class="stat"><b id="ballCount">0</b><span>Sharlar</span></div>
+   <div class="stat"><b id="hitCount">0</b><span>Urilishlar</span></div>
+   <div class="stat"><b id="fps">—</b><span>FPS</span></div>
+  </div>
+  <p class="help">Kompyuter: sichqoncha bilan aylantiring, g‘ildirak bilan zoom. Telefon: bir barmoq bilan aylantirish, ikki barmoq bilan zoom.</p>
+ </div>
+</aside>
+<div id="toast"></div><div id="error"></div><div id="drop">MIDI faylni shu yerga tashlang</div>
+
+<script type="module">
+import * as THREE from 'https://esm.sh/three@0.160.0';
+import {OrbitControls} from 'https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import RAPIER from 'https://esm.sh/@dimforge/rapier3d-compat@0.12.0';
+import * as Tone from 'https://esm.sh/tone@14.8.49';
+import {Midi} from 'https://esm.sh/@tonejs/midi@2.0.28';
+
+const $=id=>document.getElementById(id), canvas=$('view');
+const ui={audio:false,paused:false,mode:'multiple',balls:[],hit:0,volume:.7,quality:1, midi:null, midiIndex:0, noteMap:[], lastHit:new Map()};
+function toast(s){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,2100)}
+function fail(s){$('error').style.display='block';$('error').textContent=s;$('systemStatus').textContent='Xatolik'}
+window.addEventListener('error',e=>fail(e.message));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);scene.fog=new THREE.Fog(0x070b14,20,52);
+const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.1,150);camera.position.set(10,10,15);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.2,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=5;controls.maxDistance=34;
+scene.add(new THREE.HemisphereLight(0xb8dcff,0x182338,1.5));
+const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(7,13,8);key.castShadow=true;key.shadow.mapSize.set(1536,1536);scene.add(key);
+const rim=new THREE.PointLight(0x268dff,42,22);rim.position.set(-6,5,-5);scene.add(rim);
+const fill=new THREE.PointLight(0xffa65e,22,17);fill.position.set(5,3,5);scene.add(fill);
+const mat=(color,metalness=.5,roughness=.35,emissive=0)=>new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:emissive?0.3:0});
+const floorMat=mat(0x111e31,.65,.48);
+const floor=new THREE.Mesh(new THREE.BoxGeometry(15,.35,11),floorMat);floor.position.y=-.34;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(14,28,0x36516f,0x1a2b42);grid.position.y=-.16;scene.add(grid);
+const worldGroup=new THREE.Group();scene.add(worldGroup);
+await RAPIER.init();
+const world=new RAPIER.World({x:0,y:-9.8,z:0});world.timestep=1/60;
+const queue=new RAPIER.EventQueue(true);
+const colliders=new Map(), ballsByHandle=new Map(), padByHandle=new Map(), fixedBodies=[];
+const railMat=mat(0x38516e,.88,.25), steelMat=mat(0x8aa7c6,.9,.2), woodMat=mat(0x9b6338,.25,.55), glassMat=new THREE.MeshPhysicalMaterial({color:0x79cfff,metalness:.12,roughness:.12,transparent:true,opacity:.24,transmission:.3});
+function addFixedBox(x,y,z,hx,hy,hz,material,rot=null,fr=.5,re=.35){
+ const rb=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y,z));
+ if(rot)rb.setRotation(rot);
+ const co=world.createCollider(RAPIER.ColliderDesc.cuboid(hx,hy,hz).setFriction(fr).setRestitution(re).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),rb);
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(hx*2,hy*2,hz*2),material);mesh.position.set(x,y,z);if(rot)mesh.quaternion.set(rot.x,rot.y,rot.z,rot.w);mesh.castShadow=true;mesh.receiveShadow=true;worldGroup.add(mesh);
+ fixedBodies.push({rb,co,mesh});return {rb,co,mesh};
+}
+function addRail(a,b,r=.095,material=railMat){
+ const va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),d=vb.clone().sub(va),mid=va.clone().add(vb).multiplyScalar(.5);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),12),material);mesh.position.copy(mid);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());mesh.castShadow=true;worldGroup.add(mesh);
+ // Capsule collider follows rail direction; Rapier capsule local Y axis.
+ const rb=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(mid.x,mid.y,mid.z).setRotation(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize())));
+ const co=world.createCollider(RAPIER.ColliderDesc.capsule(Math.max(.01,d.length()/2-r),r).setFriction(.42).setRestitution(.42).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),rb);
+ fixedBodies.push({rb,co,mesh});return {rb,co,mesh};
+}
+// Perimeter containment and floor.
+addFixedBox(-7.1,1,0,.15,1.5,5.6,railMat);addFixedBox(7.1,1,0,.15,1.5,5.6,railMat);
+addFixedBox(0,1,-5.45,7.1,1.5,.15,railMat);addFixedBox(0,1,5.45,7.1,1.5,.15,railMat);
+addFixedBox(0,-.62,0,7.1,.18,5.5,floorMat);
+// Guided elevated rails and curved-looking ramps made of connected segments.
+const paths=[
+ [[-5.7,5,-3.5],[-3.8,4.1,-3.5],[-2.2,3.2,-2.4],[0,2.6,-2.2],[2.2,2.0,-1.2],[4.8,1.5,-.8]],
+ [[5.6,4.8,3.2],[3.8,4.0,3.2],[2.0,3.2,2.6],[0,2.6,2.2],[-2.0,2.0,1.4],[-4.8,1.4,.8]]
+];
+for(const path of paths)for(let i=0;i<path.length-1;i++)addRail(path[i],path[i+1],.105,i%2?steelMat:railMat);
+// Cross rails as bumpers.
+for(let i=0;i<5;i++){const x=-4+i*2;addRail([x,1.15,-1.8],[x+.65,1.55,1.8],.065,steelMat)}
+// Musical bars.
+const scales={
+ C:['C4','D4','E4','G4','A4','C5','D5','E5'],
+ Am:['A3','C4','D4','E4','G4','A4','C5','E5'],
+ pent:['C4','D4','E4','G4','A4','C5','D5','E5'],
+ chromatic:['C4','C#4','D4','D#4','E4','F4','F#4','G4']
+};
+const freq=n=>Tone.Frequency(n).toFrequency();
+const palette=[0x48bfff,0x50dfc1,0xa7e36c,0xffd166,0xff9864,0xff6fae,0xb38aff,0x78a6ff];
+let currentNotes=[...scales.C], pads=[];
+function createPads(){
+ for(const p of pads){world.removeRigidBody(p.rb);worldGroup.remove(p.mesh);if(p.label)worldGroup.remove(p.label)}
+ pads=[];
+ for(let i=0;i<8;i++){
+  const x=-4.35+i*1.24, note=currentNotes[i], color=palette[i];
+  const material=new THREE.MeshStandardMaterial({color,metalness:.82,roughness:.2,emissive:color,emissiveIntensity:.25});
+  const pad=addFixedBox(x,.17,0,.48,.12,1.5,material,null,.3,.65);
+  const glow=new THREE.PointLight(color,2.4,2.5);glow.position.set(x,.75,0);worldGroup.add(glow);
+  const c=document.createElement('canvas');c.width=256;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 52px sans-serif';ctx.textAlign='center';ctx.fillText(note,128,65);
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(.7,.26),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,side:THREE.DoubleSide}));
+  label.rotation.x=-Math.PI/2;label.position.set(x,.30,1.8);worldGroup.add(label);
+  pads.push({...pad,note,color,material,glow,label,index:i});padByHandle.set(pad.co.handle,pads[pads.length-1]);
+ }
+ renderPadButtons();
+}
+function renderPadButtons(){
+ $('notePads').innerHTML='';
+ pads.forEach((p,i)=>{const b=document.createElement('button');b.className='note';b.textContent=p.note;b.style.borderColor='#'+p.color.toString(16).padStart(6,'0');b.onclick=()=>{ensureAudio();playNote(p.note,.7,p.index)};$('notePads').appendChild(b)});
+}
+createPads();
+// Ambient decorative rings and instrument frame.
+const frameMat=mat(0x253d5b,.82,.24);
+for(let i=0;i<3;i++){const tor=new THREE.Mesh(new THREE.TorusGeometry(1.0+i*.45,.035,10,80),frameMat);tor.position.set(0,4.7,-3.9);tor.rotation.x=Math.PI/2;worldGroup.add(tor)}
+const ballGeo=new THREE.SphereGeometry(.23,28,20);
+const ballMats=[0x43c8ff,0xffbd59,0xc18aff,0x62e0ad,0xff719c,0xf0f4ff].map(c=>new THREE.MeshPhysicalMaterial({color:c,metalness:.62,roughness:.16,clearcoat:.8}));
+function addBall(x=(Math.random()-.5)*8,y=5.8+Math.random()*2,z=(Math.random()-.5)*6,impulse=true){
+ const mass=Number($('mass').value);
+ const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y,z).setLinearDamping(.025).setAngularDamping(.035).setCanSleep(false));
+ const co=world.createCollider(RAPIER.ColliderDesc.ball(.23).setDensity(mass).setRestitution(Number($('bounce').value)).setFriction(Number($('friction').value)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),rb);
+ if(impulse)rb.applyImpulse({x:(Math.random()-.5)*1.4,y:0,z:(Math.random()-.5)*1.2},true);
+ const mesh=new THREE.Mesh(ballGeo,ballMats[Math.floor(Math.random()*ballMats.length)]);mesh.castShadow=true;mesh.receiveShadow=true;worldGroup.add(mesh);
+ const trail=new THREE.Mesh(new THREE.SphereGeometry(.245,12,8),new THREE.MeshBasicMaterial({color:mesh.material.color,transparent:true,opacity:.10}));worldGroup.add(trail);
+ const b={rb,co,mesh,trail,handle:co.handle};ui.balls.push(b);ballsByHandle.set(co.handle,b);updateStats();return b;
+}
+function clearBalls(){for(const b of ui.balls){world.removeRigidBody(b.rb);worldGroup.remove(b.mesh);worldGroup.remove(b.trail)}ui.balls=[];ballsByHandle.clear();updateStats()}
+function spawnMode(mode){ui.mode=mode;clearBalls();const n=mode==='single'?1:8;for(let i=0;i<n;i++)addBall(-5.6+(i%4)*3.65,5.5+Math.floor(i/4)*1.1,(i%2?2.6:-2.6));$('oneBtn').classList.toggle('active',mode==='single');$('manyBtn').classList.toggle('active',mode==='multiple')}
+function updateStats(){$('ballCount').textContent=ui.balls.length;$('hitCount').textContent=ui.hit}
+spawnMode('multiple');
+
+let master=null, synth=null, metal=null, noise=null;
+async function ensureAudio(){
+ if(ui.audio)return true;
+ try{
+  await Tone.start();master=new Tone.Gain(ui.volume).toDestination();
+  synth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:'sine'},envelope:{attack:.003,decay:.25,sustain:.12,release:.65}}).connect(master);
+  metal=new Tone.MetalSynth({frequency:260, envelope:{attack:.001,decay:.18,release:.04}, harmonicity:5.1, modulationIndex:24, resonance:3500, octaves:1.2}).connect(master);
+  noise=new Tone.NoiseSynth({noise:{type:'white'},envelope:{attack:.001,decay:.07,sustain:0,release:.02}}).connect(master);
+  ui.audio=true;$('audioBtn').textContent='♫ Ovoz faol';$('systemStatus').textContent='Audio faol • Fizika ishlayapti';toast('Audio tayyor');return true;
+ }catch(e){fail('Audio xatosi: '+e.message);return false}
+}
+function playNote(note,power=.5,index=0){
+ if(!ui.audio)return;
+ const mode=$('soundMode').value, now=Tone.now(), vel=THREE.MathUtils.clamp(.16+power*.75,.12,.95);
+ const inst=$('instrument').value;
+ if(mode!=='material'){
+  if(inst==='piano')synth.triggerAttackRelease(note,'8n',now,vel);
+  else if(inst==='bell'){synth.set({oscillator:{type:'sine'},envelope:{attack:.002,decay:.8,sustain:0,release:1.1}});synth.triggerAttackRelease(note,'8n',now,vel)}
+  else if(inst==='synth'){synth.set({oscillator:{type:'triangle'}});synth.triggerAttackRelease(note,'8n',now,vel)}
+  else synth.triggerAttackRelease(note,'8n',now,vel);
+ }
+ if(mode!=='notes'){
+  metal.frequency.rampTo(170+power*650,.01);metal.triggerAttackRelease(.07+power*.16,now,vel*.45);
+  noise.triggerAttackRelease(.018+power*.04,now,vel*.16);
+ }
+ const p=pads[index];if(p){p.material.emissiveIntensity=1.4;p.glow.intensity=7;setTimeout(()=>{p.material.emissiveIntensity=.25;p.glow.intensity=2.4},130)}
+}
+$('audioBtn').onclick=ensureAudio;
+$('oneBtn').onclick=()=>spawnMode('single');$('manyBtn').onclick=()=>spawnMode('multiple');
+$('addBtn').onclick=()=>addBall();
+$('resetBtn').onclick=()=>spawnMode(ui.mode);
+$('playBtn').onclick=()=>{ui.paused=!ui.paused;$('playBtn').textContent=ui.paused?'▶ Davom etish':'Ⅱ Pauza';};
+$('gravity').oninput=e=>{world.gravity={x:0,y:-Number(e.target.value),z:0};$('gravityOut').textContent=Number(e.target.value).toFixed(1)};
+$('bounce').oninput=e=>{$('bounceOut').textContent=Number(e.target.value).toFixed(2);for(const b of ui.balls)b.co.setRestitution(Number(e.target.value));for(const p of pads)p.co.setRestitution(Number(e.target.value))};
+$('friction').oninput=e=>{$('frictionOut').textContent=Number(e.target.value).toFixed(2);for(const b of ui.balls)b.co.setFriction(Number(e.target.value))};
+$('mass').oninput=e=>{$('massOut').textContent=Number(e.target.value).toFixed(1);toast('Yangi sharlar yangi massada yaratiladi')};
+$('volume').oninput=e=>{ui.volume=Number(e.target.value)/100;$('volumeOut').textContent=e.target.value+'%';if(master)master.gain.rampTo(ui.volume,.08)};
+$('scale').onchange=e=>{currentNotes=[...scales[e.target.value]];createPads();toast('Plastinalar notalari yangilandi')};
+$('cameraBtn').onclick=()=>{camera.position.set(10,10,15);controls.target.set(0,1.2,0);controls.update()};
+$('qualityBtn').onclick=()=>{ui.quality=ui.quality===1?1.7:1;renderer.setPixelRatio(Math.min(devicePixelRatio,ui.quality));$('qualityBtn').textContent=ui.quality>1?'Sifat: High':'Sifat: Auto'};
+$('applyPreset').onclick=()=>{
+ const p=$('preset').value;
+ const sets={free:scales.C,scale:['C4','E4','G4','C5','E5','G5','C6','G5'],arpeggio:['C4','E4','G4','C5','E5','G5','C6','E6'],minor:['A3','C4','E4','A4','C5','E5','A5','C6']};
+ currentNotes=[...sets[p]];createPads();toast('Preset qo‘llandi: '+$('preset').selectedOptions[0].text);
+};
+$('midiInfo').onclick=()=>toast('MIDI notalari 8 ta plastinaga pitch bo‘yicha xaritalanadi');
+function parseMidi(file){
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const midi=new Midi(reader.result);const notes=[];
+   for(const track of midi.tracks)for(const n of track.notes)notes.push({name:n.name,time:n.time,duration:n.duration,midi:n.midi,velocity:n.velocity});
+   notes.sort((a,b)=>a.time-b.time);if(!notes.length)throw new Error('MIDI ichida nota topilmadi');
+   ui.midi=notes;ui.midiIndex=0;
+   const chosen=notes.slice(0,8).map(n=>n.name);while(chosen.length<8)chosen.push(chosen[chosen.length-1]);
+   currentNotes=chosen;createPads();
+   $('midiStatus').textContent=`Yuklandi: ${file.name} · ${notes.length} nota · ${midi.duration.toFixed(1)} soniya. Plastinalar birinchi notalarga moslandi.`;
+   toast('MIDI yuklandi va plastinalarga xaritalandi');
+  }catch(e){$('midiStatus').textContent='MIDI o‘qilmadi: '+e.message}
+ };
+ reader.readAsArrayBuffer(file);
+}
+$('midiFile').onchange=e=>{if(e.target.files[0])parseMidi(e.target.files[0])};
+const drop=$('drop');window.addEventListener('dragover',e=>{e.preventDefault();drop.style.display='flex'});window.addEventListener('dragleave',e=>{if(e.target===document)drop.style.display='none'});window.addEventListener('drop',e=>{e.preventDefault();drop.style.display='none';const f=e.dataTransfer.files[0];if(f&&/\.midi?$/i.test(f.name))parseMidi(f)});
+
+// Collision audio is triggered only by actual Rapier collision events.
+const cooldown=new Map();
+function collisionSound(h1,h2){
+ const ball=ballsByHandle.get(h1)||ballsByHandle.get(h2);
+ const pad=padByHandle.get(h1)||padByHandle.get(h2);
+ if(!ball||!pad)return;
+ const key=ball.handle+':'+pad.index, now=performance.now();
+ if(now-(cooldown.get(key)||0)<125)return;cooldown.set(key,now);
+ const v=ball.rb.linvel(),speed=Math.hypot(v.x,v.y,v.z);
+ if(speed<.55)return;
+ ui.hit++;updateStats();
+ if(ui.audio){const power=THREE.MathUtils.clamp(speed/9,.08,1);playNote(pad.note,power,pad.index)}
+}
+function collisions(){queue.drainCollisionEvents((h1,h2,started)=>{if(started)collisionSound(h1,h2)})}
+const clock=new THREE.Clock();let fpsFrames=0,fpsTime=0;
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ if(!ui.paused){
+  world.timestep=1/60;
+  // Fixed stepping avoids frame-rate-dependent physics.
+  accumulator+=dt;let steps=0;while(accumulator>=1/60&&steps<4){world.step(queue);accumulator-=1/60;steps++}
+  collisions();
+  for(let i=ui.balls.length-1;i>=0;i--){
+   const b=ui.balls[i],p=b.rb.translation(),q=b.rb.rotation();
+   b.mesh.position.set(p.x,p.y,p.z);b.mesh.quaternion.set(q.x,q.y,q.z,q.w);
+   b.trail.position.copy(b.mesh.position);b.trail.scale.setScalar(.8+Math.min(.4,b.rb.linvel().y*.015));
+   if(p.y<-3.8||Math.abs(p.x)>9||Math.abs(p.z)>8){world.removeRigidBody(b.rb);worldGroup.remove(b.mesh);worldGroup.remove(b.trail);ballsByHandle.delete(b.handle);ui.balls.splice(i,1);updateStats()}
+  }
+ }
+ controls.update();renderer.render(scene,camera);
+ fpsFrames++;fpsTime+=dt;if(fpsTime>=.7){$('fps').textContent=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0}
+}
+let accumulator=0;animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,ui.quality))});
+$('systemStatus').textContent='Tayyor • '+(navigator.gpu?'WebGPU mavjud':'WebGL renderer')+' • Ovozni yoqing';
+</script>
+</body>
+</html>
