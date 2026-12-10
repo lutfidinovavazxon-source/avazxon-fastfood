@@ -160,7 +160,19 @@ const freq=n=>Tone.Frequency(n).toFrequency();
 const palette=[0x48bfff,0x50dfc1,0xa7e36c,0xffd166,0xff9864,0xff6fae,0xb38aff,0x78a6ff];
 let currentNotes=[...scales.C], pads=[];
 function createPads(){
- for(const p of pads){world.removeRigidBody(p.rb);worldGroup.remove(p.mesh);if(p.label)worldGroup.remove(p.label)}
+ // Fully release the previous pad set before rebuilding it (scale, preset or MIDI change).
+ for(const p of pads){
+  padByHandle.delete(p.co.handle);
+  world.removeRigidBody(p.rb);
+  worldGroup.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();
+  if(p.glow)worldGroup.remove(p.glow);
+  if(p.label){
+   worldGroup.remove(p.label);
+   p.label.geometry.dispose();
+   if(p.label.material.map)p.label.material.map.dispose();
+   p.label.material.dispose();
+  }
+ }
  pads=[];
  for(let i=0;i<8;i++){
   const x=-4.35+i*1.24, note=currentNotes[i], color=palette[i];
