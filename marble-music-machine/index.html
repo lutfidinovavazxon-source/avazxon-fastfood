@@ -199,7 +199,7 @@ const ballMats=[0x43c8ff,0xffbd59,0xc18aff,0x62e0ad,0xff719c,0xf0f4ff].map(c=>ne
 function addBall(x=(Math.random()-.5)*8,y=5.8+Math.random()*2,z=(Math.random()-.5)*6,impulse=true){
  const mass=Number($('mass').value);
  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y,z).setLinearDamping(.025).setAngularDamping(.035).setCanSleep(false));
- const co=world.createCollider(RAPIER.ColliderDesc.ball(.23).setDensity(mass).setRestitution(Number($('bounce').value)).setFriction(Number($('friction').value)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),rb);
+ const co=world.createCollider(RAPIER.ColliderDesc.ball(.23).setDensity(mass).setRestitution(Number($('bounce').value)).setFriction(Number($('friction').value)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS|RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(8),rb);
  if(impulse)rb.applyImpulse({x:(Math.random()-.5)*1.4,y:0,z:(Math.random()-.5)*1.2},true);
  const mesh=new THREE.Mesh(ballGeo,ballMats[Math.floor(Math.random()*ballMats.length)]);mesh.castShadow=true;mesh.receiveShadow=true;worldGroup.add(mesh);
  const trail=new THREE.Mesh(new THREE.SphereGeometry(.245,12,8),new THREE.MeshBasicMaterial({color:mesh.material.color,transparent:true,opacity:.10}));worldGroup.add(trail);
@@ -277,18 +277,27 @@ const drop=$('drop');window.addEventListener('dragover',e=>{e.preventDefault();d
 
 // Collision audio is triggered only by actual Rapier collision events.
 const cooldown=new Map();
-function collisionSound(h1,h2){
+function collisionForce(event){
+ const h1=event.collider1(),h2=event.collider2();
  const ball=ballsByHandle.get(h1)||ballsByHandle.get(h2);
  const pad=padByHandle.get(h1)||padByHandle.get(h2);
  if(!ball||!pad)return;
  const key=ball.handle+':'+pad.index, now=performance.now();
- if(now-(cooldown.get(key)||0)<125)return;cooldown.set(key,now);
- const v=ball.rb.linvel(),speed=Math.hypot(v.x,v.y,v.z);
- if(speed<.55)return;
+ if(now-(cooldown.get(key)||0)<125)return;
+ const force=event.totalForceMagnitude();
+ if(!Number.isFinite(force)||force<8)return;
+ cooldown.set(key,now);
  ui.hit++;updateStats();
- if(ui.audio){const power=THREE.MathUtils.clamp(speed/9,.08,1);playNote(pad.note,power,pad.index)}
+ if(ui.audio){
+  // Use Rapier's summed contact-force magnitude, not the ball's current speed.
+  const power=THREE.MathUtils.clamp(Math.log1p(force/35)/Math.log1p(300/35),.06,1);
+  playNote(pad.note,power,pad.index);
+ }
 }
-function collisions(){queue.drainCollisionEvents((h1,h2,started)=>{if(started)collisionSound(h1,h2)})}
+function collisions(){
+ queue.drainCollisionEvents(()=>{});
+ queue.drainContactForceEvents(collisionForce);
+}
 const clock=new THREE.Clock();let fpsFrames=0,fpsTime=0;
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
