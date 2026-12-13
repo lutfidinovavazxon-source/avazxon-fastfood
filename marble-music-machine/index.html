@@ -229,7 +229,7 @@ function playNote(note,power=.5,index=0,duration='8n',sourceVelocity=1){
   if(inst==='piano')synth.triggerAttackRelease(note,duration,now,vel);
   else if(inst==='bell'){synth.set({oscillator:{type:'sine'},envelope:{attack:.002,decay:.8,sustain:0,release:1.1}});synth.triggerAttackRelease(note,duration,now,vel)}
   else if(inst==='synth'){synth.set({oscillator:{type:'triangle'}});synth.triggerAttackRelease(note,'8n',now,vel)}
-  else synth.triggerAttackRelease(note,'8n',now,vel);
+  else synth.triggerAttackRelease(note,duration,now,vel);
  }
  if(mode!=='notes'){
   metal.frequency.rampTo(170+power*650,.01);metal.triggerAttackRelease(.07+power*.16,now,vel*.45);
