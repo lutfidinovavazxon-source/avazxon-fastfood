@@ -205,7 +205,12 @@ function addBall(x=(Math.random()-.5)*8,y=5.8+Math.random()*2,z=(Math.random()-.
  const trail=new THREE.Mesh(new THREE.SphereGeometry(.245,12,8),new THREE.MeshBasicMaterial({color:mesh.material.color,transparent:true,opacity:.10}));worldGroup.add(trail);
  const b={rb,co,mesh,trail,handle:co.handle};ui.balls.push(b);ballsByHandle.set(co.handle,b);updateStats();return b;
 }
-function clearBalls(){for(const b of ui.balls){world.removeRigidBody(b.rb);worldGroup.remove(b.mesh);worldGroup.remove(b.trail)}ui.balls=[];ballsByHandle.clear();updateStats()}
+function disposeBallVisual(b){
+ worldGroup.remove(b.mesh);worldGroup.remove(b.trail);
+ // ballGeo and ballMats are shared; only the per-ball trail resources may be disposed.
+ if(b.trail){b.trail.geometry.dispose();b.trail.material.dispose()}
+}
+function clearBalls(){for(const b of ui.balls){world.removeRigidBody(b.rb);disposeBallVisual(b)}ui.balls=[];ballsByHandle.clear();updateStats()}
 function spawnMode(mode){ui.mode=mode;clearBalls();const n=mode==='single'?1:8;for(let i=0;i<n;i++)addBall(-5.6+(i%4)*3.65,5.5+Math.floor(i/4)*1.1,(i%2?2.6:-2.6));$('oneBtn').classList.toggle('active',mode==='single');$('manyBtn').classList.toggle('active',mode==='multiple')}
 function updateStats(){$('ballCount').textContent=ui.balls.length;$('hitCount').textContent=ui.hit}
 spawnMode('multiple');
@@ -318,7 +323,7 @@ function animate(){
    const b=ui.balls[i],p=b.rb.translation(),q=b.rb.rotation();
    b.mesh.position.set(p.x,p.y,p.z);b.mesh.quaternion.set(q.x,q.y,q.z,q.w);
    b.trail.position.copy(b.mesh.position);b.trail.scale.setScalar(.8+Math.min(.4,b.rb.linvel().y*.015));
-   if(p.y<-3.8||Math.abs(p.x)>9||Math.abs(p.z)>8){world.removeRigidBody(b.rb);worldGroup.remove(b.mesh);worldGroup.remove(b.trail);ballsByHandle.delete(b.handle);ui.balls.splice(i,1);updateStats()}
+   if(p.y<-3.8||Math.abs(p.x)>9||Math.abs(p.z)>8){world.removeRigidBody(b.rb);disposeBallVisual(b);ballsByHandle.delete(b.handle);ui.balls.splice(i,1);updateStats()}
   }
  }
  controls.update();renderer.render(scene,camera);
