@@ -163,6 +163,9 @@ function createPads(){
  // Fully release the previous pad set before rebuilding it (scale, preset or MIDI change).
  for(const p of pads){
   padByHandle.delete(p.co.handle);
+  // Remove the retired pad from the fixed-body registry before destroying its Rapier body.
+  const fixedIndex=fixedBodies.findIndex(entry=>entry.rb===p.rb);
+  if(fixedIndex!==-1)fixedBodies.splice(fixedIndex,1);
   world.removeRigidBody(p.rb);
   worldGroup.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();
   if(p.glow)worldGroup.remove(p.glow);
