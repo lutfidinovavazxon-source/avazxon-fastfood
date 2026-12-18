@@ -325,7 +325,7 @@ function animate(){
  if(!ui.paused){
   world.timestep=1/60;
   // Fixed stepping avoids frame-rate-dependent physics.
-  accumulator+=dt;let steps=0;while(accumulator>=1/60&&steps<4){world.step(queue);accumulator-=1/60;steps++}
+  // Bound accumulated lag on slow frames to avoid a physics catch-up spiral.\n  accumulator=Math.min(accumulator+dt,4/60);let steps=0;while(accumulator>=1/60&&steps<4){world.step(queue);accumulator-=1/60;steps++}
   collisions();
   for(let i=ui.balls.length-1;i>=0;i--){
    const b=ui.balls[i],p=b.rb.translation(),q=b.rb.rotation();
