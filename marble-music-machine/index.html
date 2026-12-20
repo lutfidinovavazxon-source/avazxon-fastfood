@@ -121,6 +121,8 @@ await RAPIER.init();
 const world=new RAPIER.World({x:0,y:-9.8,z:0});world.timestep=1/60;
 const queue=new RAPIER.EventQueue(true);
 const colliders=new Map(), ballsByHandle=new Map(), padByHandle=new Map(), fixedBodies=[];
+// Reset per-pad impact cooldowns whenever the physical note-pad set is rebuilt.
+const cooldown=new Map();
 const railMat=mat(0x38516e,.88,.25), steelMat=mat(0x8aa7c6,.9,.2), woodMat=mat(0x9b6338,.25,.55), glassMat=new THREE.MeshPhysicalMaterial({color:0x79cfff,metalness:.12,roughness:.12,transparent:true,opacity:.24,transmission:.3});
 function addFixedBox(x,y,z,hx,hy,hz,material,rot=null,fr=.5,re=.35){
  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y,z));
@@ -160,6 +162,7 @@ const freq=n=>Tone.Frequency(n).toFrequency();
 const palette=[0x48bfff,0x50dfc1,0xa7e36c,0xffd166,0xff9864,0xff6fae,0xb38aff,0x78a6ff];
 let currentNotes=[...scales.C], pads=[];
 function createPads(){
+ cooldown.clear(); // Retired pads must not inherit recent-hit suppression by index.
  // Fully release the previous pad set before rebuilding it (scale, preset or MIDI change).
  for(const p of pads){
   padByHandle.delete(p.co.handle);
@@ -292,7 +295,6 @@ $('midiFile').onchange=e=>{if(e.target.files[0])parseMidi(e.target.files[0])};
 const drop=$('drop');window.addEventListener('dragover',e=>{e.preventDefault();drop.style.display='flex'});window.addEventListener('dragleave',e=>{if(e.target===document)drop.style.display='none'});window.addEventListener('drop',e=>{e.preventDefault();drop.style.display='none';const f=e.dataTransfer.files[0];if(f&&/\.midi?$/i.test(f.name))parseMidi(f)});
 
 // Collision audio is triggered only by actual Rapier collision events.
-const cooldown=new Map();
 function collisionForce(event){
  const h1=event.collider1(),h2=event.collider2();
  const ball=ballsByHandle.get(h1)||ballsByHandle.get(h2);
