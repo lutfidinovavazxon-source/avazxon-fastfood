@@ -106,7 +106,7 @@ window.addEventListener('error',e=>fail(e.message));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);scene.fog=new THREE.Fog(0x070b14,20,52);
 const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.1,150);camera.position.set(10,10,15);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width:650px)').matches?1.15:1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+renderer.setSize(innerWidth,innerHeight);\nconst isMobileRender=()=>matchMedia('(max-width:650px)').matches;\nconst renderPixelRatio=()=>Math.min(devicePixelRatio,isMobileRender()?(ui.quality>1?1.6:1.15):(ui.quality>1?1.7:1.6));\nrenderer.setPixelRatio(renderPixelRatio());renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.2,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=5;controls.maxDistance=34;
 scene.add(new THREE.HemisphereLight(0xb8dcff,0x182338,1.5));
 const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(7,13,8);key.castShadow=true;key.shadow.mapSize.set(1536,1536);scene.add(key);
@@ -264,7 +264,7 @@ $('mass').oninput=e=>{$('massOut').textContent=Number(e.target.value).toFixed(1)
 $('volume').oninput=e=>{ui.volume=Number(e.target.value)/100;$('volumeOut').textContent=e.target.value+'%';if(master)master.gain.rampTo(ui.volume,.08)};
 $('scale').onchange=e=>{currentNotes=[...scales[e.target.value]];createPads();toast('Plastinalar notalari yangilandi')};
 $('cameraBtn').onclick=()=>{camera.position.set(10,10,15);controls.target.set(0,1.2,0);controls.update()};
-$('qualityBtn').onclick=()=>{ui.quality=ui.quality===1?1.7:1;renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width:650px)').matches?(ui.quality>1?1.6:1.15):ui.quality));$('qualityBtn').textContent=ui.quality>1?'Sifat: High':'Sifat: Auto'};
+$('qualityBtn').onclick=()=>{ui.quality=ui.quality===1?1.7:1;renderer.setPixelRatio(renderPixelRatio());$('qualityBtn').textContent=ui.quality>1?'Sifat: High':'Sifat: Auto'};
 $('applyPreset').onclick=()=>{
  const p=$('preset').value;
  const sets={free:scales.C,scale:['C4','E4','G4','C5','E5','G5','C6','G5'],arpeggio:['C4','E4','G4','C5','E5','G5','C6','E6'],minor:['A3','C4','E4','A4','C5','E5','A5','C6']};
@@ -341,7 +341,7 @@ function animate(){
  fpsFrames++;fpsTime+=dt;if(fpsTime>=.7){$('fps').textContent=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0}
 }
 let accumulator=0;animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,ui.quality))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(renderPixelRatio())});
 $('systemStatus').textContent='Tayyor • '+(navigator.gpu?'WebGPU mavjud':'WebGL renderer')+' • Ovozni yoqing';
 </script>
 </body>
