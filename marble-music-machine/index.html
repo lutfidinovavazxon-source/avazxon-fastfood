@@ -300,13 +300,31 @@ const drop=$('drop');window.addEventListener('dragover',e=>{e.preventDefault();d
 // Collision audio is triggered only by actual Rapier collision events.
 function collisionForce(event){
  const h1=event.collider1(),h2=event.collider2();
- const ball=ballsByHandle.get(h1)||ballsByHandle.get(h2);
+ const ball1=ballsByHandle.get(h1),ball2=ballsByHandle.get(h2);
+ const ball=ball1||ball2;
  const pad=padByHandle.get(h1)||padByHandle.get(h2);
- if(!ball||!pad)return;
- const key=ball.handle+':'+pad.index, now=performance.now();
- if(now-(cooldown.get(key)||0)<125)return;
  const force=event.totalForceMagnitude();
- if(!Number.isFinite(force)||force<8)return;
+ if(!Number.isFinite(force))return;
+ const now=performance.now();
+ // Marble-to-marble contacts are real impacts too: synthesize a short material
+ // accent, but never advance the MIDI cursor (only note-pad strikes do that).
+ if(ball1&&ball2&&!pad){
+  if(force<10)return;
+  const pair='bb:'+Math.min(ball1.handle,ball2.handle)+':'+Math.max(ball1.handle,ball2.handle);
+  if(now-(cooldown.get(pair)||0)<110)return;
+  cooldown.set(pair,now);ui.hit++;updateStats();
+  if(ui.audio&&$('soundMode').value!=='notes'){
+   const power=THREE.MathUtils.clamp(Math.log1p(force/30)/Math.log1p(280/30),.08,1);
+   metal.frequency.rampTo(210+power*520,.012);
+   metal.triggerAttackRelease(.045+power*.12,now,.18+power*.35);
+   noise.triggerAttackRelease(.012+power*.025,now,.06+power*.12);
+  }
+  return;
+ }
+ if(!ball||!pad)return;
+ const key=ball.handle+':'+pad.index;
+ if(now-(cooldown.get(key)||0)<125)return;
+ if(force<8)return;
  cooldown.set(key,now);
  ui.hit++;updateStats();
  if(ui.audio){
