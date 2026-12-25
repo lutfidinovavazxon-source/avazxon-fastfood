@@ -220,8 +220,13 @@ function disposeBallVisual(b){
  if(b.trail){b.trail.geometry.dispose();b.trail.material.dispose()}
 }
 function forgetBallCooldowns(handle){
- const prefix=String(handle)+':';
- for(const key of cooldown.keys())if(key.startsWith(prefix))cooldown.delete(key);
+ const id=String(handle), prefix=id+':';
+ for(const key of cooldown.keys()){
+  // Pad-hit keys start with the ball handle; marble-pair keys store both
+  // handles after the "bb:" prefix, so either participant must be purged.
+  const parts=key.split(':');
+  if(key.startsWith(prefix)||(parts[0]==='bb'&&(parts[1]===id||parts[2]===id)))cooldown.delete(key);
+ }
 }
 function clearBalls(){for(const b of ui.balls){forgetBallCooldowns(b.handle);world.removeRigidBody(b.rb);disposeBallVisual(b)}ui.balls=[];ballsByHandle.clear();updateStats()}
 function spawnMode(mode){ui.mode=mode;clearBalls();const n=mode==='single'?1:8;for(let i=0;i<n;i++)addBall(-5.6+(i%4)*3.65,5.5+Math.floor(i/4)*1.1,(i%2?2.6:-2.6));$('oneBtn').classList.toggle('active',mode==='single');$('manyBtn').classList.toggle('active',mode==='multiple')}
