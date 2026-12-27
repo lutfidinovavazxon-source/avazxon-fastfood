@@ -1,0 +1,61 @@
+name: Deploy Marble Music Machine to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "marble-music-machine/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+      - name: Prepare Pages artifact
+        run: |
+          mkdir -p dist/marble-music-machine
+          cp marble-music-machine/index.html dist/marble-music-machine/index.html
+          cat > dist/index.html <<'EOF'
+          <!doctype html>
+          <html lang="uz">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta http-equiv="refresh" content="0; url=./marble-music-machine/">
+            <title>Marble Music Machine</title>
+          </head>
+          <body>
+            <p>Ilova ochilmoqda… <a href="./marble-music-machine/">Marble Music Machine’ni ishga tushirish</a></p>
+          </body>
+          </html>
+          EOF
+          touch dist/.nojekyll
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
