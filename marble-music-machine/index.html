@@ -323,7 +323,7 @@ function collisionForce(event){
   if(ui.audio&&$('soundMode').value!=='notes'){
    const power=THREE.MathUtils.clamp(Math.log1p(force/30)/Math.log1p(280/30),.08,1);
    metal.frequency.rampTo(210+power*520,.012);
-   metal.triggerAttackRelease(.045+power*.12,now,.18+power*.35);
+   metal.triggerAttackRelease(.045+power*.12,Tone.now(),.18+power*.35);
    noise.triggerAttackRelease(.012+power*.025,now,.06+power*.12);
   }
   return;
