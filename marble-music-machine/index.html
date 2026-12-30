@@ -288,15 +288,24 @@ function parseMidi(file){
    const midi=new Midi(reader.result);const notes=[];
    for(const track of midi.tracks)for(const n of track.notes)notes.push({name:n.name,time:n.time,duration:n.duration,midi:n.midi,velocity:n.velocity});
    notes.sort((a,b)=>a.time-b.time);if(!notes.length)throw new Error('MIDI ichida nota topilmadi');
-   ui.midi=notes;ui.midiIndex=0;
-   const chosen=notes.slice(0,8).map(n=>n.name);while(chosen.length<8)chosen.push(chosen[chosen.length-1]);
-   currentNotes=chosen;createPads();
-   // Keep one global MIDI cursor: every real pad impact advances the original sequence.
-   // This preserves chronological order across all pads and all marbles.
-   pads.forEach(pad=>{delete pad.midiQueue;delete pad.midiCursor});
-   ui.midiIndex=0;
-   $('midiStatus').textContent=`Yuklandi: ${file.name} · ${notes.length} nota · ${midi.duration.toFixed(1)} soniya. Barcha notalar 8 ta fizik plastinaga taqsimlandi.`;
-   toast('MIDI yuklandi va plastinalarga xaritalandi');
+   ui.midi=notes;
+   // Build up to eight pitch lanes, then route each MIDI event to the
+   // nearest physical pad. A hit can only play notes assigned to that pad.
+   const pitches=[...new Set(notes.map(n=>n.midi))].sort((a,b)=>a-b);
+   let lanePitches;
+   if(pitches.length<=8)lanePitches=pitches;
+   else lanePitches=Array.from({length:8},(_,i)=>pitches[Math.round(i*(pitches.length-1)/7)]);
+   const laneNotes=lanePitches.map(p=>Tone.Frequency(p,'midi').toNote());
+   while(laneNotes.length<8)laneNotes.push(scales[$('scale').value][laneNotes.length]);
+   currentNotes=laneNotes;createPads();
+   ui.midiQueues=Array.from({length:8},()=>[]);
+   for(const note of notes){
+    let lane=0,best=Infinity;
+    lanePitches.forEach((pitch,i)=>{const distance=Math.abs(note.midi-pitch);if(distance<best){best=distance;lane=i}});
+    ui.midiQueues[lane].push(note);
+   }
+   $('midiStatus').textContent=`Yuklandi: ${file.name} · ${notes.length} nota · ${midi.duration.toFixed(1)} soniya. ${lanePitches.length} pitch-lane fizik plastinalarga bog‘landi; har plastina o‘z MIDI navbatini ijro etadi.`;
+   toast('MIDI fizik nota plastinalariga xaritalandi');
   }catch(e){$('midiStatus').textContent='MIDI o‘qilmadi: '+e.message}
  };
  reader.readAsArrayBuffer(file);
@@ -338,11 +347,14 @@ function collisionForce(event){
   // Use Rapier's summed contact-force magnitude, not the ball's current speed.
   const power=THREE.MathUtils.clamp(Math.log1p(force/35)/Math.log1p(300/35),.06,1);
   // Material-only mode must not silently consume the imported MIDI sequence.
-  const midiEvent=$('soundMode').value!=='material'&&ui.midi?.length?ui.midi[ui.midiIndex++%ui.midi.length]:null;
+  const laneQueue=ui.midiQueues?.[pad.index];
+  // MIDI is emitted by the matching physical pad only; an unrelated lane
+  // impact cannot advance or steal another lane's note sequence.
+  const midiEvent=$('soundMode').value!=='material'&&laneQueue?.length?laneQueue.shift():null;
   const midiNote=midiEvent?.name||pad.note;
   const midiDuration=midiEvent?THREE.MathUtils.clamp(midiEvent.duration,.05,1.5):'8n';
   const midiVelocity=midiEvent?.velocity??1;
-  // MIDI velocity and note length shape the synth, while the marble's measured impact still gates playback and controls impact intensity.
+  // Real Rapier impact gates each note; MIDI velocity/length shape its synth.
   playNote(midiNote,power,pad.index,midiDuration,midiVelocity);
  }
 }
