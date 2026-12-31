@@ -251,10 +251,17 @@ function playNote(note,power=.5,index=0,duration='8n',sourceVelocity=1){
  const mode=$('soundMode').value, now=Tone.now(), vel=THREE.MathUtils.clamp((.16+power*.75)*THREE.MathUtils.clamp(sourceVelocity,.05,1),.06,.95);
  const inst=$('instrument').value;
  if(mode!=='material'){
-  if(inst==='piano')synth.triggerAttackRelease(note,duration,now,vel);
-  else if(inst==='bell'){synth.set({oscillator:{type:'sine'},envelope:{attack:.002,decay:.8,sustain:0,release:1.1}});synth.triggerAttackRelease(note,duration,now,vel)}
-  else if(inst==='synth'){synth.set({oscillator:{type:'triangle'}});synth.triggerAttackRelease(note,duration,now,vel)}
-  else synth.triggerAttackRelease(note,duration,now,vel);
+  // Reapply the complete voice profile on every hit: Tone.Synth.set() mutates
+  // shared PolySynth voices, so partial updates let a prior instrument leak
+  // its oscillator/envelope into the next selection.
+  const profiles={
+   marimba:{oscillator:{type:'sine'},envelope:{attack:.003,decay:.25,sustain:.12,release:.65}},
+   piano:{oscillator:{type:'triangle'},envelope:{attack:.002,decay:.32,sustain:.08,release:.42}},
+   bell:{oscillator:{type:'sine'},envelope:{attack:.002,decay:.8,sustain:0,release:1.1}},
+   synth:{oscillator:{type:'triangle'},envelope:{attack:.012,decay:.3,sustain:.22,release:.55}}
+  };
+  synth.set(profiles[inst]||profiles.marimba);
+  synth.triggerAttackRelease(note,duration,now,vel);
  }
  if(mode!=='notes'){
   metal.frequency.rampTo(170+power*650,.01);metal.triggerAttackRelease(.07+power*.16,now,vel*.45);
