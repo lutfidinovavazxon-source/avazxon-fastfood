@@ -231,7 +231,7 @@ function forgetBallCooldowns(handle){
  }
 }
 function clearBalls(){for(const b of ui.balls){forgetBallCooldowns(b.handle);world.removeRigidBody(b.rb);disposeBallVisual(b)}ui.balls=[];ballsByHandle.clear();updateStats()}
-function spawnMode(mode){ui.mode=mode;clearBalls();const n=mode==='single'?1:8;for(let i=0;i<n;i++)addBall(-5.6+(i%4)*3.65,5.5+Math.floor(i/4)*1.1,(i%2?2.6:-2.6));$('oneBtn').classList.toggle('active',mode==='single');$('manyBtn').classList.toggle('active',mode==='multiple')}
+function spawnMode(mode){ui.mode=mode;clearBalls();if(ui.midiLaneData)ui.midiQueues=ui.midiLaneData.map(lane=>lane.map(note=>({...note})));const n=mode==='single'?1:8;for(let i=0;i<n;i++)addBall(-5.6+(i%4)*3.65,5.5+Math.floor(i/4)*1.1,(i%2?2.6:-2.6));$('oneBtn').classList.toggle('active',mode==='single');$('manyBtn').classList.toggle('active',mode==='multiple')}
 function updateStats(){$('ballCount').textContent=ui.balls.length;$('hitCount').textContent=ui.hit}
 spawnMode('multiple');
 
@@ -311,6 +311,8 @@ function parseMidi(file){
     lanePitches.forEach((pitch,i)=>{const distance=Math.abs(note.midi-pitch);if(distance<best){best=distance;lane=i}});
     ui.midiQueues[lane].push(note);
    }
+   // Keep an immutable source copy so Reset / mode changes restart each physical lane.
+   ui.midiLaneData=ui.midiQueues.map(lane=>lane.map(note=>({...note})));
    $('midiStatus').textContent=`Yuklandi: ${file.name} · ${notes.length} nota · ${midi.duration.toFixed(1)} soniya. ${lanePitches.length} pitch-lane fizik plastinalarga bog‘landi; har plastina o‘z MIDI navbatini ijro etadi.`;
    toast('MIDI fizik nota plastinalariga xaritalandi');
   }catch(e){$('midiStatus').textContent='MIDI o‘qilmadi: '+e.message}
