@@ -129,10 +129,13 @@ const colliders=new Map(), ballsByHandle=new Map(), padByHandle=new Map(), fixed
 // Reset per-pad impact cooldowns whenever the physical note-pad set is rebuilt.
 const cooldown=new Map();
 const railMat=mat(0x38516e,.88,.25), steelMat=mat(0x8aa7c6,.9,.2), woodMat=mat(0x9b6338,.25,.55), glassMat=new THREE.MeshPhysicalMaterial({color:0x79cfff,metalness:.12,roughness:.12,transparent:true,opacity:.24,transmission:.3});
-function addFixedBox(x,y,z,hx,hy,hz,material,rot=null,fr=.5,re=.35){
+function addFixedBox(x,y,z,hx,hy,hz,material,rot=null,fr=.5,re=.35,contactForce=false){
  const rb=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y,z));
  if(rot)rb.setRotation(rot);
- const co=world.createCollider(RAPIER.ColliderDesc.cuboid(hx,hy,hz).setFriction(fr).setRestitution(re).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),rb);
+ const events=RAPIER.ActiveEvents.COLLISION_EVENTS|(contactForce?RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS:0);
+ const colliderDesc=RAPIER.ColliderDesc.cuboid(hx,hy,hz).setFriction(fr).setRestitution(re).setActiveEvents(events);
+ if(contactForce)colliderDesc.setContactForceEventThreshold(8);
+ const co=world.createCollider(colliderDesc,rb);
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(hx*2,hy*2,hz*2),material);mesh.position.set(x,y,z);if(rot)mesh.quaternion.set(rot.x,rot.y,rot.z,rot.w);mesh.castShadow=true;mesh.receiveShadow=true;worldGroup.add(mesh);
  fixedBodies.push({rb,co,mesh});return {rb,co,mesh};
 }
@@ -188,7 +191,7 @@ function createPads(){
  for(let i=0;i<8;i++){
   const x=-4.35+i*1.24, note=currentNotes[i], color=palette[i];
   const material=new THREE.MeshStandardMaterial({color,metalness:.82,roughness:.2,emissive:color,emissiveIntensity:.25});
-  const pad=addFixedBox(x,.17,0,.48,.12,1.5,material,null,.3,.65);
+  const pad=addFixedBox(x,.17,0,.48,.12,1.5,material,null,.3,.65,true);
   const glow=new THREE.PointLight(color,2.4,2.5);glow.position.set(x,.75,0);worldGroup.add(glow);
   const c=document.createElement('canvas');c.width=256;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 52px sans-serif';ctx.textAlign='center';ctx.fillText(note,128,65);
   const label=new THREE.Mesh(new THREE.PlaneGeometry(.7,.26),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,side:THREE.DoubleSide}));
